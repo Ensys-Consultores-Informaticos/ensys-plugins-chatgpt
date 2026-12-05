@@ -211,6 +211,7 @@ improvisó el nombre (registro del 21/10/2026). Los nombres elegidos son los de 
 —los `--salida` de los pasos 5 a 5 quater, el
 sello y la recuperación de nombres—.
 
+
 ```bash
 python "<PLUGIN>\skills\estados-financieros\scripts\generar_papel.py" \
   --estructura "<TEMP>/gesia-eeff/estructura.json" \

@@ -71,6 +71,7 @@ caso con respuesta conocida.
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -95,6 +96,11 @@ from lib_cancelacion import (
 
 # la fecha de generacion del papel la pasa el modelo: nada lee el reloj (regla 4)
 GENERADO = "19/10/2026"
+
+# los scripts que lanza el arnes escriben en UTF-8, como en los demas arneses del repo. Sin esto,
+# en una consola Windows su salida sale en cp1252, la lectura en UTF-8 falla en un hilo aparte y
+# stdout llega como None: el caso 9999919 caia con un AttributeError (05/12/2026)
+ENTORNO_UTF8 = {**os.environ, "PYTHONIOENCODING": "utf-8"}
 
 
 def _df(filas, con_punteo=False, con_factura=False):
@@ -523,7 +529,7 @@ def main() -> int:
     ruta = tmp / "p.xlsx"
     subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "generar_papel.py"),
                     "--entrada", str(tmp / "e.json"), "--salida", str(ruta), "--generado", GENERADO],
-                   capture_output=True)
+                   capture_output=True, env=ENTORNO_UTF8)
     if not ruta.exists():
         fallos.append("el papel no se ha podido generar sobre el fixture 9999913")
     else:
@@ -545,7 +551,7 @@ def main() -> int:
         ruta2 = tmp / "p2.xlsx"
         subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "generar_papel.py"),
                         "--entrada", str(tmp / "e2.json"), "--salida", str(ruta2), "--generado", GENERADO],
-                       capture_output=True)
+                       capture_output=True, env=ENTORNO_UTF8)
         if not ruta2.exists():
             fallos.append("9999915: el papel sin CONCEPTO no se ha podido generar")
         else:
@@ -598,7 +604,7 @@ def main() -> int:
             ruta16 = tmp / "p16.xlsx"
             subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "generar_papel.py"),
                             "--entrada", str(tmp / "e16.json"), "--salida", str(ruta16), "--generado", GENERADO],
-                           capture_output=True)
+                           capture_output=True, env=ENTORNO_UTF8)
             if not ruta16.exists():
                 fallos.append("9999916: el papel con las derivadas no se ha podido generar")
             else:
@@ -692,7 +698,7 @@ def main() -> int:
             print("OK  9999919 (un solo apunte): separada de las aperturas no identificables, con su recuento y su importe")
         r19 = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "generar_papel.py"),
                               "--entrada", str(tmp / "e19.json"), "--salida", str(tmp / "p19.xlsx"), "--generado", GENERADO],
-                             capture_output=True, text=True, encoding="utf-8")
+                             capture_output=True, env=ENTORNO_UTF8, text=True, encoding="utf-8")
         tot = [l for l in r19.stdout.splitlines() if l.strip().startswith("TOTAL ")]
         if not tot or "3 cuenta(s)" not in tot[0] or "pendiente total" not in tot[0] or "verificacion: todas OK" not in tot[0]:
             fallos.append("9999919: el stdout del papel tiene que acabar con una linea TOTAL con cuentas, apuntes, pendiente y verificacion: " + str(tot))
@@ -700,7 +706,7 @@ def main() -> int:
             print("OK  9999919 (stdout): linea TOTAL con el agregado, que el corte a 30 cuentas se llevaba")
         ruta18 = tmp / "p18.xlsx"
         subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "generar_papel.py"),
-                        "--entrada", str(tmp / "e18.json"), "--salida", str(ruta18), "--generado", GENERADO], capture_output=True)
+                        "--entrada", str(tmp / "e18.json"), "--salida", str(ruta18), "--generado", GENERADO], capture_output=True, env=ENTORNO_UTF8)
         if ruta18.exists():
             crit18 = " ".join(str(c.value) for row in load_workbook(ruta18)["Criterios y hallazgos"].iter_rows() for c in row if c.value)
             if "Solo con la fecha contable" not in crit18 or "por el paso que los formo" not in crit18:
@@ -725,7 +731,7 @@ def main() -> int:
     ruta_ia = tmp / "Cancelacion Saldos 999 CLIENTE SINTETICO 2024.xlsx"
     ria = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "ejecutar_cancelacion.py"),
                           "--entrada", str(tmp / "eia.json"), "--salida", str(ruta_ia), "--generado", GENERADO],
-                         capture_output=True, text=True, encoding="utf-8")
+                         capture_output=True, env=ENTORNO_UTF8, text=True, encoding="utf-8")
     if not ruta_ia.exists():
         fallos.append("uso de IA: ejecutar_cancelacion.py no ha escrito el papel: " + (ria.stdout + ria.stderr)[-400:])
     else:
@@ -790,7 +796,7 @@ def main() -> int:
     # sin --generado no hay papel: la fecha no se inventa (regla 4)
     rsin = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "generar_papel.py"),
                            "--entrada", str(tmp / "eia.json"), "--salida", str(tmp / "sin_fecha.xlsx")],
-                          capture_output=True, text=True, encoding="utf-8")
+                          capture_output=True, env=ENTORNO_UTF8, text=True, encoding="utf-8")
     if rsin.returncode == 0 or (tmp / "sin_fecha.xlsx").exists():
         fallos.append("uso de IA: sin --generado el papel no se tiene que escribir")
     else:

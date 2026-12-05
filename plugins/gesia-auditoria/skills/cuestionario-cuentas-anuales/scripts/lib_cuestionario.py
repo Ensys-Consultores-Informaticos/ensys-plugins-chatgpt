@@ -208,6 +208,67 @@ def huecos_de_orden(filas: list) -> list:
     return [n for n in range(claves[0], claves[-1] + 1) if n not in set(claves)]
 
 
+# Una seccion entera se puede contestar con una sola entrada, y solo como «No aplica»: en la
+# memoria normal (unas 440 preguntas) hay secciones enteras que no tocan al cliente -fondo de
+# comercio, combinaciones de negocios, derechos de emision, coberturas- y escribirlas pregunta a
+# pregunta con el mismo motivo es copiar lo mismo cientos de veces (registro del 04/12/2026). Un «Sí»
+# lleva su evidencia y un «No» su importe, distintos en cada pregunta: esos no van en bloque.
+RESPUESTA_POR_SECCION = 3
+
+
+class RespuestasInvalidas(ValueError):
+    """respuestas.json trae algo que no se puede leer sin adivinar."""
+
+    def __init__(self, errores: list):
+        super().__init__("; ".join(errores))
+        self.errores = errores
+
+
+def cargar_respuestas(ruta, cuestionario: dict) -> list:
+    """Las entradas de respuestas.json, con las de seccion entera desplegadas pregunta a pregunta.
+
+    Una entrada es `{"orden": N, "respuesta": …}` o `{"seccion": "P", "respuesta": 3, "motivo": …}`.
+    Las sueltas salen tal cual y en su orden -repetidas o ajenas al cuestionario incluidas: las
+    comprobaciones del papel tienen que verlas-, y despues una por cada pregunta de la seccion que
+    no tenga entrada suelta, marcada con `seccion_entera`. Lanza RespuestasInvalidas si una
+    entrada de seccion no es «No aplica», no trae motivo o nombra una seccion que no existe."""
+    try:
+        crudo = json.loads(Path(ruta).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        crudo = []
+    lista = crudo["respuestas"] if isinstance(crudo, dict) else crudo
+    secciones = {s["punto"]: s for s in cuestionario["secciones"] if s["preguntas"]}
+    sueltas, bloques, errores = [], {}, []
+    for r in lista:
+        if "orden" in r or "seccion" not in r:
+            sueltas.append(r)
+            continue
+        punto = str(r.get("seccion", "")).strip()
+        if punto not in secciones:
+            errores.append(f"la sección «{punto}» no existe en el cuestionario")
+        elif entero_o_none(r.get("respuesta")) != RESPUESTA_POR_SECCION:
+            errores.append(f"la sección {punto} va entera con «{r.get('respuesta')}», y por sección "
+                           f"solo se contesta {RESPUESTA_POR_SECCION} ({RESPUESTAS[RESPUESTA_POR_SECCION]})")
+        elif not str(r.get("motivo") or "").strip():
+            errores.append(f"la sección {punto} va entera sin motivo")
+        elif punto in bloques:
+            errores.append(f"la sección {punto} lleva dos entradas de sección entera")
+        else:
+            bloques[punto] = r
+    if errores:
+        raise RespuestasInvalidas(errores)
+    ya = {str(r.get("orden")) for r in sueltas}
+    desplegadas = []
+    for punto, b in bloques.items():
+        for f in secciones[punto]["preguntas"]:
+            if str(f["CodigoOrden"]) not in ya:
+                desplegadas.append({"orden": str(f["CodigoOrden"]), "respuesta": RESPUESTA_POR_SECCION,
+                                    "motivo": str(b["motivo"]).strip(),
+                                    "evidencia": str(b.get("evidencia") or "").strip(),
+                                    "seccion_entera": punto})
+    return sueltas + desplegadas
+
+
 def entero_o_none(bruto) -> int | None:
     texto = str(bruto if bruto is not None else "").strip()
     if not texto:
@@ -236,3 +297,55 @@ def valor_celda(columna: str, bruto) -> object:
         return str(bruto)
     # AUTO
     return int(texto) if texto.lstrip("-").isdigit() else str(bruto)
+
+
+# ── Comparacion con las respuestas que ya tenia el expediente ─────────────────
+# La usan probar_calibracion.py (medir el skill) y generar_papel.py --comparar (la
+# seccion del papel cuando el auditor elige «rehacer y comparar», registro del
+# 03/12/2026). Una sola implementacion, para que el papel y la medida no cuenten distinto.
+
+# `1` y `3` colapsan: los dos dicen que la pregunta no arroja hallazgo. Cual de los dos se
+# pone es convencion de quien contesta, no criterio, y no se deduce de la memoria.
+EJE = {1: "sin hallazgo", 2: "hallazgo", 3: "sin hallazgo", 4: "pendiente"}
+
+
+def comparar_respuestas(filas: list, propuestas: dict) -> dict:
+    """Las respuestas propuestas frente a las que ya tenia el cuestionario exportado.
+
+    `filas` son las del cuestionario tal como salio del expediente, con su `Respuesta`;
+    `propuestas` es {orden: {"respuesta", "motivo", ...}}. Solo se comparan las preguntas que
+    tenian respuesta. Devuelve los recuentos, la matriz (previa, propuesta) y los casos: los de
+    `fondo` discrepan en si hay hallazgo; los de `convencion` solo entre «Si» y «No aplica».
+    """
+    preguntas = [f for f in filas if not es_cabecera(f)]
+    previas = {str(f["CodigoOrden"]): f for f in preguntas
+               if entero_o_none(f.get("Respuesta")) in RESPUESTAS}
+    matriz: dict = {}
+    fondo, convencion = [], []
+    for orden, fila in sorted(previas.items(), key=lambda x: orden_de(x[1])):
+        propuesta = propuestas.get(orden)
+        if propuesta is None or entero_o_none(propuesta.get("respuesta")) not in RESPUESTAS:
+            continue
+        previa, nueva = entero_o_none(fila["Respuesta"]), entero_o_none(propuesta["respuesta"])
+        matriz[(previa, nueva)] = matriz.get((previa, nueva), 0) + 1
+        if previa == nueva:
+            continue
+        caso = {"orden": orden, "fila": fila, "previa": previa, "propuesta": nueva,
+                "motivo": str(propuesta.get("motivo") or "")}
+        (convencion if EJE[previa] == EJE[nueva] else fondo).append(caso)
+    comparadas = sum(matriz.values())
+    return {"preguntas": len(preguntas), "con_previa": len(previas), "comparadas": comparadas,
+            "iguales": sum(n for (a, b), n in matriz.items() if a == b),
+            "mismo_fondo": comparadas - len(fondo), "matriz": matriz,
+            "fondo": fondo, "convencion": convencion}
+
+
+def lectura_discrepancia(previa: int, propuesta: int) -> str:
+    """Que separa las dos respuestas, dicho sin decidir cual vale."""
+    if previa == 4:
+        return "el expediente la tenía pendiente"
+    if propuesta == 4:
+        return "la propuesta la deja pendiente"
+    if previa == 2:
+        return "el expediente marca que el desglose falta y la propuesta no"
+    return "la propuesta marca que el desglose falta y el expediente no"

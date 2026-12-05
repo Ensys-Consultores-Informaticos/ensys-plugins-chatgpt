@@ -73,7 +73,7 @@ Gesia lleva todos.
 |---|---|---|
 | `continuidad-saldos` | Compara la apertura del diario con los saldos auditados del ejercicio anterior | — |
 | `cancelacion-saldos` | Empareja facturas con sus pagos y cobros, y deja a la vista el saldo vivo | — |
-| `cuestionario-cuentas-anuales` | Revisa qué desgloses faltan en la memoria, leyendo las cuentas anuales en PDF | — |
+| `cuestionario-cuentas-anuales` | Revisa qué desgloses faltan en la memoria, leyendo las cuentas anuales en PDF, y cuadra sus cifras con el saldo auditado del expediente | — |
 | `estados-financieros` | Balance y cuenta de resultados comparados, la conciliación de lo presentado por el cliente a lo auditado, el patrimonio neto y el estado de flujos de efectivo con sus ajustes | — |
 | `identificacion-riesgos` | Elige los riesgos del catálogo del máster conforme a la NIA-ES 315 | — |
 | `investigacion-entidad` | Investiga al cliente en fuentes públicas —BORME, contratación pública, subvenciones, jurisprudencia y prensa— con tres subagentes en paralelo, y deja un Word con cada hecho citado a su fuente | — |

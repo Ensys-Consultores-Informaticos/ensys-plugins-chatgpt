@@ -594,6 +594,7 @@ como `Riesgos <CLIENTE> <EJERCICIO> (rehecho AAAA-MM-DD).docx`, con la fecha de 
 Nunca se sobrescribe sin preguntar. El nombre elegido va en `--salida` y es la
 ruta final de todo lo que sigue, el sellado incluido.
 
+
 `--generado` lo pones tú: nada aquí lee el reloj. **`--catalogo` es obligatorio**,
 igual que en el paso anterior, y **`--avisos` también**: es el JSON que dejó la
 validación. Si la validación falló o es de otra selección, el script no genera nada.

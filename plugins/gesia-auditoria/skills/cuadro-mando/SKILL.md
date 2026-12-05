@@ -152,6 +152,7 @@ una foto del momento— o si guarda el nuevo con « (rehecho AAAA-MM-DD)» antes
 con la fecha de hoy. Ni lo sustituyas sin preguntar ni inventes otro sufijo. El nombre elegido
 es el de todo lo que sigue.
 
+
 ```bash
 python "<PLUGIN>\skills\cuadro-mando\scripts\generar_cuadro.py" --datos "<TRABAJO>" --generado "<fecha de hoy, AAAA-MM-DD>" \
     --salida "<TRABAJO>/Cuadro de mando <CLIENTE> <ejercicio>.html"

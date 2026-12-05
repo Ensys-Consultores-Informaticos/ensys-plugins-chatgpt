@@ -32,12 +32,10 @@ from pathlib import Path
 # del script no entra en sys.path y el import fallaba (registro del 20/10/2026).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from lib_cuestionario import RESPUESTAS, es_cabecera, salida_utf8
+from lib_cuestionario import (RESPUESTAS, RespuestasInvalidas, cargar_respuestas, comparar_respuestas,
+                              leer_cuestionario, salida_utf8)
 
 MAX_LISTA = 40
-
-# `1` y `3` colapsan: los dos dicen que la pregunta no arroja hallazgo.
-EJE = {1: "sin hallazgo", 2: "hallazgo", 3: "sin hallazgo", 4: "pendiente"}
 
 
 def main() -> int:
@@ -47,41 +45,29 @@ def main() -> int:
     p.add_argument("--respuestas", required=True, help="Las propuestas por el modelo")
     args = p.parse_args()
 
-    cuestionario = json.loads(Path(args.cuestionario).read_text(encoding="utf-8"))
-    crudo = json.loads(Path(args.respuestas).read_text(encoding="utf-8"))
-    propuestas = {str(r["orden"]): r for r in
-                  (crudo["respuestas"] if isinstance(crudo, dict) else crudo)}
-
-    # exportar_consulta devuelve una lista pelada; el formato con "filas" es
-    # el de las pruebas antiguas. Se aceptan los dos, como con las respuestas.
-    crudas = cuestionario["filas"] if isinstance(cuestionario, dict) else cuestionario
-    filas = [f for f in crudas if not es_cabecera(f)]
-    referencia = {str(f["CodigoOrden"]): f for f in filas
-                  if str(f.get("Respuesta", "")).strip()}
-
-    if not referencia:
+    # leer_cuestionario acepta la lista pelada de exportar_consulta y el formato con "filas" de
+    # las pruebas antiguas, y parte en secciones para desplegar las respuestas de seccion entera
+    cuestionario = leer_cuestionario(args.cuestionario)
+    try:
+        propuestas = {str(r["orden"]): r for r in cargar_respuestas(args.respuestas, cuestionario)}
+    except RespuestasInvalidas as e:
+        print("ABORTA: respuestas.json: " + str(e))
+        return 2
+    c = comparar_respuestas(cuestionario["filas"], propuestas)
+    if not c["con_previa"]:
         print("ABORTA: el cuestionario no tiene respuestas del auditor contra las que medir.")
         return 2
 
-    matriz: dict[tuple[int, int], int] = {}
-    fondo = []       # desacuerdan en si hay hallazgo o no
-    convencion = []  # coinciden en el fondo, distinto codigo (1 frente a 3)
-    for orden, fila in sorted(referencia.items(), key=lambda x: int(x[0])):
-        propuesta = propuestas.get(orden)
-        if propuesta is None:
-            continue
-        auditor, modelo = int(fila["Respuesta"]), int(propuesta["respuesta"])
-        matriz[(auditor, modelo)] = matriz.get((auditor, modelo), 0) + 1
-        if auditor == modelo:
-            continue
-        caso = (orden, fila, auditor, modelo, propuesta)
-        (convencion if EJE[auditor] == EJE[modelo] else fondo).append(caso)
+    if not c["comparadas"]:
+        print("ABORTA: ninguna de las preguntas contestadas en el expediente tiene propuesta.")
+        return 2
+    matriz, comparadas, literales = c["matriz"], c["comparadas"], c["iguales"]
+    de_acuerdo, filas = c["mismo_fondo"], c["preguntas"]
+    fondo = [(d["orden"], d["fila"], d["previa"], d["propuesta"], propuestas[d["orden"]])
+             for d in c["fondo"]]
+    convencion = [(d["orden"], d["fila"], d["previa"], d["propuesta"], None) for d in c["convencion"]]
 
-    comparadas = sum(matriz.values())
-    literales = sum(n for (a, m), n in matriz.items() if a == m)
-    de_acuerdo = comparadas - len(fondo)
-
-    print(f"Comparadas {comparadas} preguntas de {len(filas)}.")
+    print(f"Comparadas {comparadas} preguntas de {filas}.")
     print(f"Eje hallazgo/no hallazgo: {de_acuerdo}  ({de_acuerdo / comparadas:.1%})"
           "   <-- el numero que cuenta")
     print(f"Codigo literal:           {literales}  ({literales / comparadas:.1%})\n")

@@ -604,6 +604,7 @@ inventes otro sufijo: al repetir un procedimiento el mismo día, una ejecución 
 improvisó el nombre (registro del 21/10/2026). El nombre elegido es el de todo lo que sigue
 —el sello y la recuperación de nombres—.
 
+
 ```bash
 <PAPEL> = "MUM <PRUEBA> <CLIENTE> <EJERCICIO>.xlsx"
 # Si el nombre de la prueba ya empieza por «MUM», no lo repitas: «MUM Ventas 25», no

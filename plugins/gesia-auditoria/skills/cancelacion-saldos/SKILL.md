@@ -490,6 +490,7 @@ inventes otro sufijo: al repetir un procedimiento el mismo día, una ejecución 
 improvisó el nombre (registro del 21/10/2026). El nombre elegido es el de todo lo que sigue
 —el sello y la recuperación de nombres—.
 
+
 ```bash
 <PAPEL> = "Cancelacion Saldos <GRUPO> <CLIENTE> <EJERCICIO>.xlsx"
 python "<PLUGIN>\skills\cancelacion-saldos\scripts\ejecutar_cancelacion.py" --entrada "<EXTRACTO>" --salida "<TRABAJO>\<PAPEL>" \

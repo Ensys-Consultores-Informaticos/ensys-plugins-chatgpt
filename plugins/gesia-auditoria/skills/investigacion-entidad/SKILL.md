@@ -352,6 +352,7 @@ inventes otro sufijo: al repetir un procedimiento el mismo día, una ejecución 
 improvisó el nombre (registro del 21/10/2026). El nombre elegido es el de todo lo que sigue
 —el sello—.
 
+
 ```bash
 python "<PLUGIN>\skills\investigacion-entidad\scripts\generar_informe.py" \
     --contenido "<TRABAJO>/informe.json" \

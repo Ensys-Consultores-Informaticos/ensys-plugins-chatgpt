@@ -291,6 +291,7 @@ inventes otro sufijo: al repetir un procedimiento el mismo día, una ejecución 
 improvisó el nombre (registro del 21/10/2026). El nombre elegido es el de todo lo que sigue
 —el sello y la recuperación de nombres—.
 
+
 ```bash
 python "<PLUGIN>\skills\continuidad-saldos\scripts\generar_papel.py" --resultado "<TRABAJO>/resultado.json" \
     --fecha-cierre "<FechaCierre>" --generado "<fecha de hoy, dd/mm/aaaa>" \
