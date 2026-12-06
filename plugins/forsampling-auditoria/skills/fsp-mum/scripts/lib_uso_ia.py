@@ -201,6 +201,33 @@ def _sombrear(celda, color: str) -> None:
     celda._tc.get_or_add_tcPr().append(shd)
 
 
+def _no_partir(tabla, con_la_siguiente: bool = False) -> None:
+    """Que Word no parta la tabla entre dos paginas: ninguna fila se corta y cada fila va con la
+    siguiente. Con con_la_siguiente tambien la ultima, que asi arrastra al apartado que sigue.
+
+    Si la tabla no cabe en una pagina, Word la parte igual: es una preferencia, no un limite. Sin
+    esto, el bloque partia un apartado y dejaba unas filas sueltas en la ultima pagina (registro
+    del 06/12/2026, en Codex), o el titulo de un apartado al pie y su tabla en la siguiente."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    filas = list(tabla.rows)
+    for i, fila in enumerate(filas):
+        trPr = fila._tr.get_or_add_trPr()
+        if trPr.find(qn("w:cantSplit")) is None:
+            # el esquema pide cantSplit antes de trHeight
+            alto = trPr.find(qn("w:trHeight"))
+            nuevo = OxmlElement("w:cantSplit")
+            if alto is not None:
+                alto.addprevious(nuevo)
+            else:
+                trPr.append(nuevo)
+        if i < len(filas) - 1 or con_la_siguiente:
+            for celda in fila.cells:
+                for par in celda.paragraphs:
+                    par.paragraph_format.keep_with_next = True
+
+
 def apartado_uso_ia(doc, *, papel: str, **campos) -> None:
     """Añade al final del documento el apartado del bloque, con un salto de página delante.
 
@@ -221,8 +248,14 @@ def apartado_uso_ia(doc, *, papel: str, **campos) -> None:
     c.paragraphs[0].runs[0].bold = True
     _sombrear(c, "F8CBAD")
 
-    for titulo, quien, filas in contenido(papel=papel, **campos):
+    secciones = contenido(papel=papel, **campos)
+    # Lo que completa el equipo (apartados 5 a 8) va junto, en una misma pagina: es lo que se
+    # rellena y se firma, y partido obliga a buscar la mitad en la hoja siguiente
+    del_equipo = [k for k, (_, _, filas) in enumerate(secciones)
+                  if any(tipo == "equipo" for tipo, *_ in filas)]
+    for k, (titulo, quien, filas) in enumerate(secciones):
         h = doc.add_heading(titulo, level=2)
+        h.paragraph_format.keep_with_next = True
         q = h.add_run("   · " + quien)
         q.italic = True
         q.font.size = Pt(9)
@@ -251,3 +284,11 @@ def apartado_uso_ia(doc, *, papel: str, **campos) -> None:
         for fila in t.rows:
             fila.cells[0].width = Pt(150)
             fila.cells[1].width = Pt(320)
+        _no_partir(t, con_la_siguiente=k in del_equipo and k != del_equipo[-1])
+    # Word exige un parrafo despues de la ultima tabla del documento. Con el estilo normal, si la
+    # parte del equipo llega al pie, ese parrafo vacio abre una pagina en blanco: va de un punto
+    from docx.enum.text import WD_LINE_SPACING
+    fin = doc.add_paragraph().paragraph_format
+    fin.space_before = fin.space_after = Pt(0)
+    fin.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+    fin.line_spacing = Pt(1)

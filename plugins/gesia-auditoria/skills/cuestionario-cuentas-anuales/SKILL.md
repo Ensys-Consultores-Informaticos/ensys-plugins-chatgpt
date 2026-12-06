@@ -541,8 +541,9 @@ python "<PLUGIN>\skills\cuestionario-cuentas-anuales\scripts\cuadrar_ccaa.py" \
 | `0` | Cuadre hecho |
 
 **5. Relee cada diferencia en el PDF.** Para cada línea de «DIFERENCIAS» y de «SOLO DIFIERE EL
-SIGNO», vuelve a la imagen de la página citada y mira la cifra. Si la transcribiste mal,
-corrige `cifras_ccaa.json` y repite el punto 4. **Nunca cambies una cifra para que cuadre**: si
+SIGNO», vuelve a la imagen de la página citada y mira la cifra, **ampliada** si la herramienta
+lo permite: en un escaneo lo que más se confunde son los decimales y los separadores de miles.
+Si la transcribiste mal, corrige `cifras_ccaa.json` y repite el punto 4. **Nunca cambies una cifra para que cuadre**: si
 el PDF imprime eso, la diferencia es real y se queda. Y repasa «NO PRESENTADAS»: si el PDF sí
 trae esa línea y te la saltaste, añádela.
 

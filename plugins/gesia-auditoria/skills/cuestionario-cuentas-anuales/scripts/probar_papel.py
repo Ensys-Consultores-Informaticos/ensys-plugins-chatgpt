@@ -240,6 +240,37 @@ def celdas_equipo(ruta) -> tuple:
     return len(filas), sum(1 for r in filas if r.cells[1].text.strip())
 
 
+def paginacion_bloque(ruta) -> bool:
+    """Que Word no parta los apartados del bloque: ninguna fila se corta, cada fila va con la
+    siguiente y con su titulo, los cuatro del equipo (5 a 8) encadenados en una pagina, y el
+    parrafo final de un punto, para que no abra una en blanco (registro del 06/12/2026, Codex)."""
+    import docx
+    from docx.oxml.ns import qn
+    from docx.shared import Pt
+
+    d = docx.Document(str(ruta))
+    pars = d.paragraphs
+    inicio = next(i for i, p in enumerate(pars) if p.text == TITULO)
+    titulos = [p for p in pars[inicio:] if p.style.name == "Heading 2"]
+    cuerpo = list(d.element.body.iterchildren())
+    desde = cuerpo.index(pars[inicio]._p)
+    tablas = [docx.table.Table(e, d) for e in cuerpo[desde:] if e.tag == qn("w:tbl")][1:]
+
+    def entera(fila):
+        return fila._tr.trPr is not None and fila._tr.trPr.find(qn("w:cantSplit")) is not None
+
+    def sigue(fila):
+        return all(p.paragraph_format.keep_with_next for c in fila.cells for p in c.paragraphs)
+
+    if len(tablas) != 8 or len(titulos) != 8:
+        return False
+    return (all(entera(f) for t in tablas for f in t.rows)
+            and all(sigue(f) for t in tablas for f in list(t.rows)[:-1])
+            and [sigue(list(t.rows)[-1]) for t in tablas] == [False] * 4 + [True] * 3 + [False]
+            and all(h.paragraph_format.keep_with_next for h in titulos)
+            and pars[-1].paragraph_format.line_spacing == Pt(1))
+
+
 def _ficha(ruta) -> dict:
     """La ficha de cabecera: la primera tabla del papel, etiqueta -> valor."""
     import docx
@@ -281,6 +312,8 @@ def casos(tmp: Path):
            lambda: huecos_docx(papel) == HUECOS)
     yield ("(c) y los 11 apartados del equipo salen vacios: ni una pista dentro",
            lambda: celdas_equipo(papel) == (11, 0))
+    yield ("(d) Word no parte ningun apartado, y los cuatro del equipo van en una misma pagina",
+           lambda: paginacion_bloque(papel))
     yield ("la marca de uso de IA va en la ficha de cabecera",
            lambda: "Pendiente de verificación" in texto_tablas(papel).split(TITULO)[0])
     yield ("con todo en orden, ninguna comprobacion dice ATENCIÓN",
